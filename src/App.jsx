@@ -6,6 +6,8 @@ import { analyzeProfile } from "./services/gemini"
 import RepoList from './components/RepoList'
 import AIInsights from './components/AIInsights'
 
+const aiCache = {}
+
 function App() {
   const [username, setUsername] = useState("")
   const [data, setData] = useState(null)       
@@ -13,6 +15,45 @@ function App() {
   const [error, setError] = useState("")
   const [aiData, setAiData] = useState(null)
   const [aiLoading, setAiLoading] = useState(false)
+
+//Cache AI results to avoid repeated API calls
+async function handleSearch() {
+    if (!username.trim()) return
+    setLoading(true)
+    setError("")
+    setData(null)
+    setAiData(null)
+
+    try {
+      const [user, repos] = await Promise.all([
+        fetchUser(username),
+        fetchRepos(username),
+      ])
+      const languages = await fetchLanguages(username, repos)
+      setData({ user, repos, languages })
+      setLoading(false)
+
+      if (aiCache[username.toLowerCase()]) {
+        setAiData(aiCache[username.toLowerCase()])
+        return
+      }
+
+      setAiLoading(true)
+      analyzeProfile(user, repos, languages)
+        .then(result => {
+          aiCache[username.toLowerCase()] = result  
+          setAiData(result)
+        })
+        .catch(() => setAiData(null))
+        .finally(() => setAiLoading(false))
+
+    } catch (err) {
+      setError("User not found. Check the username and try again.")
+      setLoading(false)
+    }
+  }
+// --------
+
 
 
   async function handleSearch(){
